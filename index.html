@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Correlation &amp; Dual Regression — Interactive Figure</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Georgia", "Times New Roman", serif;
+      background: #faf9f6;
+      color: #18181b;
+      line-height: 1.6;
+      padding: 32px 20px;
+    }
+    .page {
+      max-width: 1060px;
+      margin: 0 auto;
+    }
+    header {
+      border-bottom: 2px solid #18181b;
+      padding-bottom: 14px;
+      margin-bottom: 28px;
+    }
+    .kicker {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #52525b;
+      margin-bottom: 4px;
+    }
+    header h1 {
+      font-size: 1.85rem;
+      font-weight: normal;
+      letter-spacing: -0.01em;
+    }
+    header p {
+      color: #3f3f46;
+      font-size: 0.98rem;
+      margin-top: 6px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+    .section-label {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      border-bottom: 1px solid #d4d4d8;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+      color: #3f3f46;
+    }
+
+    canvas {
+      width: 100%;
+      height: 410px;
+      background: #ffffff;
+      border: 1px solid #18181b;
+      cursor: crosshair;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 10px;
+      font-size: 0.86rem;
+      color: #3f3f46;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .swatch { width: 14px; height: 3px; display: inline-block; }
+    .swatch-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #e4e4e7;
+    }
+    button {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.8rem;
+      background: #ffffff;
+      color: #18181b;
+      border: 1px solid #18181b;
+      padding: 6px 11px;
+      cursor: pointer;
+    }
+    button:hover { background: #18181b; color: #faf9f6; }
+    button.reset { border-color: #b91c1c; color: #b91c1c; }
+    button.reset:hover { background: #b91c1c; color: #ffffff; }
+
+    .result-block {
+      border-bottom: 1px solid #e4e4e7;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .result-title {
+      font-size: 0.88rem;
+      color: #52525b;
+      margin-bottom: 3px;
+    }
+    .math-line {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 1rem;
+      font-weight: bold;
+    }
+    .c-yx { color: #b91c1c; }
+    .c-xy { color: #1d4ed8; }
+    .c-r  { color: #18181b; }
+    .sub-note {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.8rem;
+      color: #52525b;
+      margin-top: 3px;
+    }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 6px 8px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.88rem;
+      background: #ffffff;
+      border: 1px solid #a1a1aa;
+      color: #18181b;
+    }
+    input[type="number"]:focus { outline: none; border-color: #18181b; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.85rem;
+    }
+    th, td {
+      border-bottom: 1px solid #e4e4e7;
+      padding: 5px 6px;
+      text-align: right;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    th:last-child, td:last-child { text-align: center; }
+    th {
+      border-bottom: 1px solid #18181b;
+      font-weight: bold;
+      color: #3f3f46;
+    }
+    .del-btn {
+      border: none;
+      background: none;
+      color: #b91c1c;
+      font-weight: bold;
+      padding: 0 4px;
+      cursor: pointer;
+    }
+    .del-btn:hover { background: none; text-decoration: underline; color: #7f1d1d; }
+    .scroll-table { max-height: 195px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="kicker">Homework 08 &mdash; Interactive Computational Figure</div>
+    <h1>Correlation &amp; Dual Ordinary Least Squares Regression</h1>
+    <p>Click inside the coordinate plane [0, 10] &times; [0, 10] to plot observations. Observe how the two asymmetric regression lines intersect at the centroid (x&#772;, y&#772;) and satisfy r = &plusmn;&radic;(b<sub>YX</sub> &middot; b<sub>XY</sub>).</p>
+  </header>
+
+  <div class="layout">
+    <div>
+      <div class="section-label">Fig. 1 &mdash; Scatter Plot &amp; Orthogonal Projections</div>
+      <canvas id="plot" width="640" height="410"></canvas>
+      <div class="legend">
+        <span><i class="swatch-dot" style="background:#18181b;"></i> Observation (x<sub>i</sub>, y<sub>i</sub>)</span>
+        <span><i class="swatch" style="background:#b91c1c;"></i> Y on X (vertical error)</span>
+        <span><i class="swatch" style="border-top:2px dashed #1d4ed8;"></i> X on Y (horizontal error)</span>
+        <span><i class="swatch-dot" style="background:#d97706;"></i> Centroid (x&#772;, y&#772;)</span>
+      </div>
+
+      <div class="preset-bar">
+        <button onclick="loadPreset('homework')">Dataset 1: Homework (n=5)</button>
+        <button onclick="loadPreset('negative')">Dataset 2: Negative Slope</button>
+        <button onclick="loadPreset('nonlinear')">Dataset 3: Parabola (r = 0)</button>
+        <button onclick="loadPreset('perfect')">Dataset 4: Collinear (r = 1)</button>
+        <button class="reset" onclick="clearPoints()">Clear</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Computed Parameters</div>
+
+      <div class="result-block">
+        <div class="result-title">Regression of Y on X &nbsp;(y&#770; = a<sub>YX</sub> + b<sub>YX</sub>x)</div>
+        <div class="math-line c-yx" id="eqYX">y&#770; = 0.2000 + 1.6000x</div>
+        <div class="sub-note">b<sub>YX</sub> = Cov(X,Y)/Var(X) = <span id="bYX">1.6000</span></div>
+      </div>
+
+      <div class="result-block">
+        <div class="result-title">Regression of X on Y &nbsp;(x&#770; = a<sub>XY</sub> + b<sub>XY</sub>y)</div>
+        <div class="math-line c-xy" id="eqXY">x&#770; = 0.7778 + 0.4444y</div>
+        <div class="sub-note">b<sub>XY</sub> = Cov(X,Y)/Var(Y) = <span id="bXY">0.4444</span></div>
+      </div>
+
+      <div class="result-block">
+        <div class="result-title">Pearson Correlation &amp; Geometric Average</div>
+        <div class="math-line c-r">r (direct) = <span id="rDirect">0.8433</span></div>
+        <div class="math-line c-r">sgn(b)&middot;&radic;(b<sub>YX</sub>&middot;b<sub>XY</sub>) = <span id="rGA">0.8433</span></div>
+        <div class="sub-note">Centroid: (<span id="meanX">3.00</span>, <span id="meanY">5.00</span>) &middot; R<sup>2</sup> = <span id="rSq">0.7111</span></div>
+      </div>
+
+      <div class="section-label" style="margin-top: 18px;">Sample Observations (n = <span id="countN">5</span>)</div>
+      <div class="add-form">
+        <input type="number" id="inX" placeholder="x" step="any" />
+        <input type="number" id="inY" placeholder="y" step="any" />
+        <button onclick="addFromInput()">+ Add</button>
+      </div>
+
+      <div class="scroll-table">
+        <table>
+          <thead>
+            <tr><th>i</th><th>x<sub>i</sub></th><th>y<sub>i</sub></th><th></th></tr>
+          </thead>
+          <tbody id="pointsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById("plot");
+  const ctx = canvas.getContext("2d");
+
+  let points = [
+    { x: 1, y: 2 },
+    { x: 2, y: 4 },
+    { x: 3, y: 5 },
+    { x: 4, y: 4 },
+    { x: 5, y: 10 }
+  ];
+
+  const pad = 42;
+  const minVal = 0;
+  const maxVal = 11;
+
+  function toCanvasX(x) {
+    return pad + ((x - minVal) / (maxVal - minVal)) * (canvas.width - 2 * pad);
+  }
+  function toCanvasY(y) {
+    return canvas.height - pad - ((y - minVal) / (maxVal - minVal)) * (canvas.height - 2 * pad);
+  }
+  function fromCanvasX(cx) {
+    return minVal + ((cx - pad) / (canvas.width - 2 * pad)) * (maxVal - minVal);
+  }
+  function fromCanvasY(cy) {
+    return minVal + ((canvas.height - pad - cy) / (canvas.height - 2 * pad)) * (maxVal - minVal);
+  }
+
+  canvas.addEventListener("click", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = Math.round(fromCanvasX((e.clientX - rect.left) * scaleX) * 100) / 100;
+    const y = Math.round(fromCanvasY((e.clientY - rect.top) * scaleY) * 100) / 100;
+    if (x >= minVal && x <= maxVal && y >= minVal && y <= maxVal) {
+      points.push({ x, y });
+      updateAll();
+    }
+  });
+
+  function addFromInput() {
+    const xVal = parseFloat(document.getElementById("inX").value);
+    const yVal = parseFloat(document.getElementById("inY").value);
+    if (!isNaN(xVal) && !isNaN(yVal)) {
+      points.push({ x: xVal, y: yVal });
+      document.getElementById("inX").value = "";
+      document.getElementById("inY").value = "";
+      updateAll();
+    }
+  }
+
+  function removePoint(index) {
+    points.splice(index, 1);
+    updateAll();
+  }
+
+  function clearPoints() {
+    points = [];
+    updateAll();
+  }
+
+  function loadPreset(type) {
+    if (type === "homework") {
+      points = [{x:1,y:2},{x:2,y:4},{x:3,y:5},{x:4,y:4},{x:5,y:10}];
+    } else if (type === "negative") {
+      points = [{x:1,y:9},{x:2,y:8},{x:4,y:6},{x:6,y:5},{x:8,y:2},{x:9,y:1}];
+    } else if (type === "nonlinear") {
+      points = [{x:2,y:9},{x:3,y:4},{x:4,y:1},{x:5,y:0},{x:6,y:1},{x:7,y:4},{x:8,y:9}];
+    } else if (type === "perfect") {
+      points = [{x:1,y:2},{x:2,y:4},{x:3,y:6},{x:4,y:8},{x:5,y:10}];
+    }
+    updateAll();
+  }
+
+  function computeStats() {
+    const n = points.length;
+    if (n < 2) return null;
+
+    const meanX = points.reduce((s, p) => s + p.x, 0) / n;
+    const meanY = points.reduce((s, p) => s + p.y, 0) / n;
+
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const p of points) {
+      const dx = p.x - meanX;
+      const dy = p.y - meanY;
+      sxx += dx * dx;
+      syy += dy * dy;
+      sxy += dx * dy;
+    }
+
+    if (sxx === 0 || syy === 0) return { meanX, meanY, degenerate: true };
+
+    const bYX = sxy / sxx;
+    const aYX = meanY - bYX * meanX;
+    const bXY = sxy / syy;
+    const aXY = meanX - bXY * meanY;
+
+    const rDirect = sxy / Math.sqrt(sxx * syy);
+    const sign = sxy >= 0 ? 1 : -1;
+    const rGA = sign * Math.sqrt(Math.abs(bYX * bXY));
+
+    return { meanX, meanY, bYX, aYX, bXY, aXY, rDirect, rGA, degenerate: false };
+  }
+
+  function drawPlot(stats) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle graph-paper grid
+    ctx.strokeStyle = "#f4f4f5";
+    ctx.lineWidth = 1;
+    ctx.font = "11px Courier New, monospace";
+    ctx.fillStyle = "#71717a";
+
+    for (let v = minVal; v <= maxVal; v += 1) {
+      const cx = toCanvasX(v);
+      const cy = toCanvasY(v);
+
+      ctx.beginPath();
+      ctx.moveTo(cx, pad);
+      ctx.lineTo(cx, canvas.height - pad);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(pad, cy);
+      ctx.lineTo(canvas.width - pad, cy);
+      ctx.stroke();
+
+      ctx.fillText(v, cx - 4, canvas.height - pad + 16);
+      ctx.fillText(v, pad - 22, cy + 4);
+    }
+
+    // Solid black axes
+    ctx.strokeStyle = "#18181b";
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(pad, pad);
+    ctx.lineTo(pad, canvas.height - pad);
+    ctx.lineTo(canvas.width - pad, canvas.height - pad);
+    ctx.stroke();
+
+    if (stats && !stats.degenerate) {
+      // Y on X (solid crimson)
+      ctx.strokeStyle = "#b91c1c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(toCanvasX(minVal), toCanvasY(stats.aYX + stats.bYX * minVal));
+      ctx.lineTo(toCanvasX(maxVal), toCanvasY(stats.aYX + stats.bYX * maxVal));
+      ctx.stroke();
+
+      // X on Y (dashed cobalt)
+      ctx.strokeStyle = "#1d4ed8";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(toCanvasX(stats.aXY + stats.bXY * minVal), toCanvasY(minVal));
+      ctx.lineTo(toCanvasX(stats.aXY + stats.bXY * maxVal), toCanvasY(maxVal));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Centroid ring
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(toCanvasX(stats.meanX), toCanvasY(stats.meanY), 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Data points
+    for (const p of points) {
+      ctx.fillStyle = "#18181b";
+      ctx.beginPath();
+      ctx.arc(toCanvasX(p.x), toCanvasY(p.y), 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function updateAll() {
+    document.getElementById("countN").textContent = points.length;
+    const tbody = document.getElementById("pointsBody");
+    tbody.innerHTML = "";
+    points.forEach((p, idx) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${idx + 1}</td>
+        <td>${p.x}</td>
+        <td>${p.y}</td>
+        <td><button class="del-btn" onclick="removePoint(${idx})">&times;</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    const stats = computeStats();
+    drawPlot(stats);
+
+    if (!stats || stats.degenerate) {
+      document.getElementById("eqYX").textContent = "Undefined (n < 2)";
+      document.getElementById("eqXY").textContent = "Undefined (n < 2)";
+      document.getElementById("bYX").textContent = "—";
+      document.getElementById("bXY").textContent = "—";
+      document.getElementById("rDirect").textContent = "—";
+      document.getElementById("rGA").textContent = "—";
+      document.getElementById("meanX").textContent = "—";
+      document.getElementById("meanY").textContent = "—";
+      document.getElementById("rSq").textContent = "—";
+      return;
+    }
+
+    const signYX = stats.bYX >= 0 ? "+" : "−";
+    const signXY = stats.bXY >= 0 ? "+" : "−";
+
+    document.getElementById("eqYX").textContent =
+      `ŷ = ${stats.aYX.toFixed(4)} ${signYX} ${Math.abs(stats.bYX).toFixed(4)}x`;
+    document.getElementById("eqXY").textContent =
+      `x̂ = ${stats.aXY.toFixed(4)} ${signXY} ${Math.abs(stats.bXY).toFixed(4)}y`;
+
+    document.getElementById("bYX").textContent = stats.bYX.toFixed(4);
+    document.getElementById("bXY").textContent = stats.bXY.toFixed(4);
+    document.getElementById("rDirect").textContent = stats.rDirect.toFixed(4);
+    document.getElementById("rGA").textContent = stats.rGA.toFixed(4);
+    document.getElementById("meanX").textContent = stats.meanX.toFixed(2);
+    document.getElementById("meanY").textContent = stats.meanY.toFixed(2);
+    document.getElementById("rSq").textContent = (stats.rDirect ** 2).toFixed(4);
+  }
+
+  updateAll();
+</script>
+</body>
+</html>
